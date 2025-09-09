@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Estoque - Logística</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .status-em-estoque { background-color: #f0fdf4; color: #166534; }
+    .status-estoque-baixo { background-color: #fffbeb; color: #92400e; }
+    .status-sem-estoque { background-color: #fef2f2; color: #dc2626; }
+    .category-active { background-color: #3b82f6; color: white; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 md:p-6">
+  <div class="max-w-6xl mx-auto">
+    <h1 class="text-2xl font-bold mb-6 text-center">📦 Controle de Estoque</h1>
+    
+    <!-- Filtros por categoria -->
+    <div class="bg-white p-4 rounded-2xl shadow-md mb-6 flex flex-wrap gap-2">
+      <button class="category-filter px-4 py-2 rounded-full border border-gray-300 hover:bg-blue-50" data-category="todos">
+        Todos os Produtos
+      </button>
+      <button class="category-filter px-4 py-2 rounded-full border border-gray-300 hover:bg-blue-50" data-category="garrafa">
+        🥤 Garrafas
+      </button>
+      <button class="category-filter px-4 py-2 rounded-full border border-gray-300 hover:bg-blue-50" data-category="mochila">
+        🎒 Mochilas
+      </button>
+    </div>
+    
+    <!-- Formulário para adicionar/editar produtos -->
+    <div class="bg-white p-6 rounded-2xl shadow-md mb-6">
+      <h2 class="text-xl font-semibold mb-4" id="formTitle">Adicionar Novo Produto</h2>
+      <form id="productForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input type="hidden" id="productId">
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Categoria</label>
+          <select id="productCategory" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+            <option value="">Selecione uma categoria</option>
+            <option value="garrafa">🥤 Garrafa</option>
+            <option value="mochila">🎒 Mochila</option>
+          </select>
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Nome do Produto</label>
+          <input type="text" id="productName" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Código</label>
+          <input type="text" id="productCode" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Tamanho/Capacidade</label>
+          <input type="text" id="productSize" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Preço (R$)</label>
+          <input type="number" step="0.01" id="productPrice" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Quantidade em Estoque</label>
+          <input type="number" id="productQuantity" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Status</label>
+          <select id="productStatus" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+            <option value="Em estoque">Em estoque</option>
+            <option value="Estoque baixo">Estoque baixo</option>
+            <option value="Fora de estoque">Fora de estoque</option>
+          </select>
+        </div>
+        
+        <div class="md:col-span-2 flex justify-end space-x-2 mt-4">
+          <button type="button" id="cancelButton" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 hidden">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">Salvar Produto</button>
+        </div>
+      </form>
+    </div>
+    
+    <!-- Lista de produtos -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="productList">
+      <!-- Os produtos serão carregados aqui via JavaScript -->
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Elementos do DOM
+      const productForm = document.getElementById('productForm');
+      const productList = document.getElementById('productList');
+      const formTitle = document.getElementById('formTitle');
+      const cancelButton = document.getElementById('cancelButton');
+      const categoryFilters = document.querySelectorAll('.category-filter');
+      
+      // Campos do formulário
+      const productId = document.getElementById('productId');
+      const productCategory = document.getElementById('productCategory');
+      const productName = document.getElementById('productName');
+      const productCode = document.getElementById('productCode');
+      const productSize = document.getElementById('productSize');
+      const productPrice = document.getElementById('productPrice');
+      const productQuantity = document.getElementById('productQuantity');
+      const productStatus = document.getElementById('productStatus');
+      
+      // Variável para controlar o filtro atual
+      let currentFilter = 'todos';
+      
+      // Inicializar a aplicação
+      initApp();
+      
+      // Evento de envio do formulário
+      productForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const product = {
+          id: productId.value || Date.now().toString(),
+          category: productCategory.value,
+          name: productName.value,
+          code: productCode.value,
+          size: productSize.value,
+          price: parseFloat(productPrice.value),
+          quantity: parseInt(productQuantity.value),
+          status: productStatus.value
+        };
+        
+        saveProduct(product);
+        resetForm();
+      });
+      
+      // Evento do botão cancelar
+      cancelButton.addEventListener('click', resetForm);
+      
+      // Eventos para os filtros de categoria
+      categoryFilters.forEach(filter => {
+        filter.addEventListener('click', function() {
+          currentFilter = this.getAttribute('data-category');
+          
+          // Atualizar a UI dos botões
+          categoryFilters.forEach(btn => {
+            if (btn.getAttribute('data-category') === currentFilter) {
+              btn.classList.add('category-active');
+            } else {
+              btn.classList.remove('category-active');
+            }
+          });
+          
+          loadProducts();
+        });
+      });
+      
+      // Função para inicializar a aplicação
+      function initApp() {
+        // Definir o filtro "todos" como ativo
+        document.querySelector('[data-category="todos"]').classList.add('category-active');
+        
+        // Carregar produtos
+        loadProducts();
+      }
+      
+      // Função para carregar produtos
+      function loadProducts() {
+        const products = getProducts();
+        productList.innerHTML = '';
+        
+        if (products.length === 0) {
+          // Adicionar produtos de exemplo se não houver nenhum
+          const sampleProducts = [
+            { 
+              id: '1', 
+              category: 'garrafa', 
+              name: '🥤 Garrafa Térmica 500ml', 
+              code: 'G001', 
+              size: '500 ml', 
+              price: 45.00, 
+              quantity: 10, 
+              status: 'Em estoque' 
+            },
+            { 
+              id: '2', 
+              category: 'garrafa', 
+              name: '🥤 Garrafa Esportiva 1L', 
+              code: 'G002', 
+              size: '1 litro', 
+              price: 60.00, 
+              quantity: 5, 
+              status: 'Em estoque' 
+            },
+            { 
+              id: '3', 
+              category: 'mochila', 
+              name: '🎒 Mochila Escolar', 
+              code: 'M001', 
+              size: '35 L', 
+              price: 120.00, 
+              quantity: 3, 
+              status: 'Estoque baixo' 
+            },
+            { 
+              id: '4', 
+              category: 'mochila', 
+              name: '🎒 Mochila de Viagem', 
+              code: 'M002', 
+              size: '55 L', 
+              price: 180.00, 
+              quantity: 8, 
+              status: 'Em estoque' 
+            },
+            { 
+              id: '5', 
+              category: 'garrafa', 
+              name: '🥤 Garrafa de Água com Filtro', 
+              code: 'G003', 
+              size: '700 ml', 
+              price: 85.00, 
+              quantity: 0, 
+              status: 'Fora de estoque' 
+            },
+            { 
+              id: '6', 
+              category: 'mochila', 
+              name: '🎒 Mochila Executiva', 
+              code: 'M003', 
+              size: '25 L', 
+              price: 150.00, 
+              quantity: 2, 
+              status: 'Estoque baixo' 
+            }
+          ];
+          
+          localStorage.setItem('products', JSON.stringify(sampleProducts));
+          loadProducts();
+          return;
+        }
+        
+        // Filtrar produtos conforme a categoria selecionada
+        const filteredProducts = currentFilter === 'todos' 
+          ? products 
+          : products.filter(product => product.category === currentFilter);
+        
+        if (filteredProducts.length === 0) {
+          productList.innerHTML = `
+            <div class="col-span-2 text-center py-8 text-gray-500">
+              <i class="fas fa-box-open text-4xl mb-2"></i>
+              <p>Nenhum produto encontrado nesta categoria.</p>
+            </div>
+          `;
+          return;
+        }
+        
+        filteredProducts.forEach(product => {
+          const statusClass = getStatusClass(product.status);
+          
+          const productElement = document.createElement('div');
+          productElement.className = 'bg-white p-4 rounded-2xl shadow-md relative';
+          productElement.innerHTML = `
+            <div class="absolute top-4 right-4 flex space-x-2">
+              <button class="edit-btn text-blue-600 hover:text-blue-800" data-id="${product.id}">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button class="delete-btn text-red-600 hover:text-red-800" data-id="${product.id}">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+            <h2 class="text-lg font-semibold">${product.name}</h2>
+            <p><strong>Código:</strong> ${product.code}</p>
+            <p><strong>Tamanho:</strong> ${product.size}</p>
+            <p><strong>Preço:</strong> R$ ${product.price.toFixed(2)}</p>
+            <p><strong>Quantidade:</strong> ${product.quantity}</p>
+            <p class="mt-2"><strong>Status:</strong> <span class="px-2 py-1 rounded-full text-xs ${statusClass}">${product.status}</span></p>
+          `;
+          
+          productList.appendChild(productElement);
+        });
+        
+        // Adicionar event listeners para os botões de editar e excluir
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+          btn.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            editProduct(id);
+          });
+        });
+        
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+          btn.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            deleteProduct(id);
+          });
+        });
+      }
+      
+      // Função para obter a classe CSS do status
+      function getStatusClass(status) {
+        switch(status) {
+          case 'Em estoque': return 'status-em-estoque';
+          case 'Estoque baixo': return 'status-estoque-baixo';
+          case 'Fora de estoque': return 'status-sem-estoque';
+          default: return 'bg-gray-100 text-gray-800';
+        }
+      }
+      
+      // Função para obter produtos do localStorage
+      function getProducts() {
+        const productsJSON = localStorage.getItem('products');
+        return productsJSON ? JSON.parse(productsJSON) : [];
+      }
+      
+      // Função para salvar produto no localStorage
+      function saveProduct(product) {
+        const products = getProducts();
+        const index = products.findIndex(p => p.id === product.id);
+        
+        if (index !== -1) {
+          // Atualizar produto existente
+          products[index] = product;
+        } else {
+          // Adicionar novo produto
+          products.push(product);
+        }
+        
+        localStorage.setItem('products', JSON.stringify(products));
+        loadProducts();
+      }
+      
+      // Função para editar produto
+      function editProduct(id) {
+        const products = getProducts();
+        const product = products.find(p => p.id === id);
+        
+        if (product) {
+          productId.value = product.id;
+          productCategory.value = product.category;
+          productName.value = product.name;
+          productCode.value = product.code;
+          productSize.value = product.size;
+          productPrice.value = product.price;
+          productQuantity.value = product.quantity;
+          productStatus.value = product.status;
+          
+          formTitle.textContent = 'Editar Produto';
+          cancelButton.classList.remove('hidden');
+          productName.focus();
+        }
+      }
+      
+      // Função para excluir produto
+      function deleteProduct(id) {
+        if (confirm('Tem certeza que deseja excluir este produto?')) {
+          const products = getProducts();
+          const filteredProducts = products.filter(p => p.id !== id);
+          localStorage.setItem('products', JSON.stringify(filteredProducts));
+          loadProducts();
+        }
+      }
+      
+      // Função para resetar o formulário
+      function resetForm() {
+        productForm.reset();
+        productId.value = '';
+        formTitle.textContent = 'Adicionar Novo Produto';
+        cancelButton.classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
